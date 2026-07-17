@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>WhatsApp HR Outreach</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap/5.3.3/css/bootstrap.min.css">
+<style>
+  body { background: #f5f6f8; padding: 24px 0; }
+  .container-narrow { max-width: 760px; }
+  .row-contact.sent { background-color: #e9f9f0; }
+  .progress { height: 8px; }
+  textarea { font-family: monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="container container-narrow">
+
+  <h4 class="mb-1">WhatsApp HR Outreach</h4>
+  <p class="text-muted small mb-4">Generate personalized click-to-send WhatsApp links and track who you've messaged. No auto-sending — you click, WhatsApp opens, you hit send.</p>
+
+  <div id="setup-section" class="card shadow-sm mb-4">
+    <div class="card-body">
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Contacts (Name, then Phone — one per line)</label>
+        <textarea id="contacts-input" class="form-control" rows="6" placeholder="Priya Sharma	9876543210"></textarea>
+        <div class="form-text">Paste directly from Google Sheets (tab or comma separated).</div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-semibold">Message template</label>
+        <textarea id="template-input" class="form-control" rows="6">Hi Sir/Ma'am, Hope you're doing well.
+
+I'm a Frontend Developer and wanted to check if there are any current or upcoming openings on your team. I work mainly with React, JavaScript, and modern UI frameworks.
+
+Happy to share my resume if needed.
+
+Thanks!</textarea>
+        <div class="form-text">Use <code>{name}</code> to insert the contact's saved name, if it looks like a real person.</div>
+      </div>
+
+      <button id="generate-btn" class="btn btn-success">Generate list</button>
+      <span id="setup-error" class="text-danger small ms-2"></span>
+    </div>
+  </div>
+
+  <div id="list-section" class="d-none">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <div><strong id="sent-count">0</strong> / <span id="total-count">0</span> sent</div>
+      <div>
+        <button id="edit-btn" class="btn btn-outline-secondary btn-sm">Edit list</button>
+        <button id="reset-btn" class="btn btn-outline-secondary btn-sm">Reset progress</button>
+      </div>
+    </div>
+    <div class="progress mb-3">
+      <div id="progress-bar" class="progress-bar bg-success" style="width: 0%"></div>
+    </div>
+    <div id="contacts-list" class="list-group"></div>
+  </div>
+
+</div>
+
+<script>
+(function() {
+  const STORAGE_KEY = 'wa-outreach-contacts';
+  const PRELOADED_CONTACTS = [{"name": "Anusha Wipro Job", "phone": "918585982397"}, {"name": "Apidel Job", "phone": "919353573187"}, {"name": "Apidel Technologies", "phone": "919327262189"}, {"name": "Crest Job", "phone": "918850047469"}, {"name": "Eclinical Job", "phone": "918355887762"}, {"name": "Fullerton Job", "phone": "918069452921"}, {"name": "Genhexire Job", "phone": "916203483167"}, {"name": "Genxhire_Ramesh", "phone": "919004935479"}, {"name": "Harjai Job", "phone": "919833076185"}, {"name": "Hdfc Job", "phone": "919168752024"}, {"name": "Bhawna", "phone": "919226063631"}, {"name": "Ivy Majumdar", "phone": "919702467974"}, {"name": "Mits Job Icici", "phone": "919372090098"}, {"name": "Mohini Citiuous Job", "phone": "918779809002"}, {"name": "Naina Macrohire Job", "phone": "918884982265"}, {"name": "Nelson Job", "phone": "918447426735"}, {"name": "Oboxhr Job", "phone": "918879106330"}, {"name": "Paribas Job", "phone": "919342606145"}, {"name": "Priyanka Loyalty Job", "phone": "919819708742"}, {"name": "Profextus Job", "phone": "918047096459"}, {"name": "Puresoft Job", "phone": "917303775405"}, {"name": "Racheal Alpha Centric Job", "phone": "919930416997"}, {"name": "Rigel Job", "phone": "917021953804"}, {"name": "Ritu Prompt Consultant Job", "phone": "918178790087"}, {"name": "Seclore Job", "phone": "918879463970"}, {"name": "Sourcegrids Job", "phone": "918108286997"}, {"name": "Talentstock Job", "phone": "918374255308"}, {"name": "Tebillion Job", "phone": "917400400453"}, {"name": "Violet Job", "phone": "919920129788"}, {"name": "Zendesk Job", "phone": "918530844771"}, {"name": "Simran Singh Softgainz Client Job", "phone": "918539847607"}, {"name": "Mahape HR 2024", "phone": "918035060787"}, {"name": "Zenobia Fernandes (Smile Automation)", "phone": "919136432036"}, {"name": "Aarti JRK Infotech CBD Belapur", "phone": "919834713811"}, {"name": "Aarti Jagtap BOM (TCS)", "phone": "919321918126"}, {"name": "Ankita Perscitus", "phone": "918788277527"}, {"name": "DCB Payroll", "phone": "917400092537"}, {"name": "Employs CBD Belapur", "phone": "918072831459"}, {"name": "Hitachi SBI Belapur", "phone": "918700982687"}, {"name": "Poonam", "phone": "918905679967"}, {"name": "Vinita HPE", "phone": "916381424609"}, {"name": "Yamuna Deloitte", "phone": "918050270284"}, {"name": "Aditi Chikne Winsoft", "phone": "918975041814"}, {"name": "Amit 3i Infotech", "phone": "919665109688"}, {"name": "Ankita KiAi", "phone": "917738314200"}, {"name": "Arti Apmosys", "phone": "918591941868"}, {"name": "Arti Friend Quality", "phone": "919769976657"}, {"name": "Arti Quality Kiosk", "phone": "918379952967"}, {"name": "Bangalore IT", "phone": "918069119946"}, {"name": "Bank of Baroda Dadar", "phone": "918073186447"}, {"name": "CMS Info Systems", "phone": "919699252512"}, {"name": "Datamatics", "phone": "919167168934"}, {"name": "Aarya", "phone": "918419936851"}, {"name": "Andheri Mumbai IT", "phone": "919987095329"}, {"name": "Axis Security", "phone": "919320770158"}, {"name": "BKC 2024", "phone": "918754681426"}, {"name": "Chetan Quality Kiosk", "phone": "919769252398"}, {"name": "Harshta Mindcraft", "phone": "919930374507"}, {"name": "Simple Solution", "phone": "918828023352"}, {"name": "Lower Parel Mumbai", "phone": "918369008371"}, {"name": "Malad Hybrid", "phone": "919920055890"}, {"name": "Neosoft", "phone": "917237887523"}, {"name": "Nucsoft", "phone": "917977441853"}, {"name": "Rohit Nucsoft", "phone": "917977938392"}, {"name": "Tanvir Recruiter", "phone": "918591398032"}, {"name": "Work From Home", "phone": "919154904669"}, {"name": "Anisa HR Quality Kiosk", "phone": "919657478662"}, {"name": "Ankita Ahlawat", "phone": "918595246097"}, {"name": "Bizzon HR", "phone": "917743005562"}, {"name": "Cedge HR", "phone": "919653675725"}, {"name": "Disha Allianz HR", "phone": "917906953480"}, {"name": "Godrej HR", "phone": "917729842399"}, {"name": "HR Apmosys", "phone": "918655462181"}, {"name": "Pooja Apmosys", "phone": "919326608594"}, {"name": "Rinky Coforge", "phone": "917017625889"}, {"name": "Shivani Peoplefy", "phone": "919741385966"}, {"name": "Sigma HR", "phone": "918882839765"}, {"name": "Yethi HR", "phone": "917977250558"}, {"name": "Bimla Mindgate", "phone": "919819462711"}, {"name": "Shabnam Yethi", "phone": "917977250558"}, {"name": "LTI Mindtree HR", "phone": "919652034523"}, {"name": "Ramesh Mylapalli Tech Mahindra", "phone": "919160025925"}, {"name": "Bitwise HR", "phone": "918799969099"}, {"name": "Exile HR Vikhroli", "phone": "919579221005"}, {"name": "Mindgate HR", "phone": "919284302548"}, {"name": "FIS Global HR", "phone": "917305997934"}, {"name": "HDFC Security HR", "phone": "918108876678"}, {"name": "Devanshi Jogi Lauren", "phone": "918451045202"}, {"name": "Lauren HR Mam", "phone": "917738948440"}, {"name": "Lauren HR", "phone": "917710040762"}, {"name": "Mdogs HR", "phone": "917828811604"}, {"name": "NeoQuant HR", "phone": "917558685991"}, {"name": "Simple Logic HR", "phone": "918828023352"}, {"name": "Wipro HR Thane", "phone": "918421945463"}, {"name": "Pooja HR", "phone": "917208092356"}, {"name": "Deepti Mindgate", "phone": "918779671932"}, {"name": "Jahnavi Sharma Bajaj Broking", "phone": "918081817761"}, {"name": "Axis Securities HR", "phone": "919619129624"}, {"name": "Bhageshree SBI", "phone": "918898232466"}, {"name": "NSE HR", "phone": "918828079506"}, {"name": "Omnenest HR", "phone": "918369710508"}];
+
+  const setupSection = document.getElementById('setup-section');
+  const listSection = document.getElementById('list-section');
+  const contactsInput = document.getElementById('contacts-input');
+  const templateInput = document.getElementById('template-input');
+  const generateBtn = document.getElementById('generate-btn');
+  const setupError = document.getElementById('setup-error');
+  const contactsListEl = document.getElementById('contacts-list');
+  const sentCountEl = document.getElementById('sent-count');
+  const totalCountEl = document.getElementById('total-count');
+  const progressBar = document.getElementById('progress-bar');
+  const editBtn = document.getElementById('edit-btn');
+  const resetBtn = document.getElementById('reset-btn');
+
+  let contacts = [];
+
+  function normalizePhone(raw) {
+    let digits = raw.replace(/[^0-9]/g, '');
+    if (digits.length === 10) digits = '91' + digits;
+    if (digits.length === 11 && digits.startsWith('0')) digits = '91' + digits.slice(1);
+    return digits;
+  }
+
+  function parseContacts(text) {
+    const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+    const parsed = [];
+    for (const line of lines) {
+      const parts = line.split(/\t|,/).map(p => p.trim()).filter(Boolean);
+      if (parts.length < 2) continue;
+      const name = parts[0];
+      const phone = normalizePhone(parts[1]);
+      if (phone.length < 10) continue;
+      parsed.push({ name, phone, sent: false });
+    }
+    return parsed;
+  }
+
+  function buildLink(name, phone, template) {
+    const message = template.replace(/\{name\}/g, name);
+    return 'https://wa.me/' + phone + '?text=' + encodeURIComponent(message);
+  }
+
+  async function saveState() {
+    try {
+      await window.storage.set(STORAGE_KEY, JSON.stringify({ contacts, template: templateInput.value }), false);
+    } catch (e) {}
+  }
+
+  async function loadState() {
+    let loaded = false;
+    try {
+      const result = await window.storage.get(STORAGE_KEY, false);
+      if (result && result.value) {
+        const data = JSON.parse(result.value);
+        if (data.contacts && data.contacts.length) {
+          contacts = data.contacts;
+          if (data.template) templateInput.value = data.template;
+          renderList();
+          showList();
+          loaded = true;
+        }
+      }
+    } catch (e) {}
+
+    if (!loaded && PRELOADED_CONTACTS.length) {
+      contacts = PRELOADED_CONTACTS.map(c => ({ name: c.name, phone: c.phone, sent: false }));
+      contactsInput.value = PRELOADED_CONTACTS.map(c => c.name + '\t' + c.phone).join('\n');
+      renderList();
+      showList();
+      await saveState();
+    }
+  }
+
+  function escapeHtml(str) {
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+  }
+
+  function renderList() {
+    contactsListEl.innerHTML = '';
+    const template = templateInput.value;
+    contacts.forEach((c, i) => {
+      const link = buildLink(c.name, c.phone, template);
+      const item = document.createElement('div');
+      item.className = 'list-group-item row-contact d-flex justify-content-between align-items-center' + (c.sent ? ' sent' : '');
+      item.innerHTML =
+        '<div class="d-flex align-items-center gap-3">' +
+          '<input type="checkbox" class="form-check-input" data-idx="' + i + '" ' + (c.sent ? 'checked' : '') + '>' +
+          '<div>' +
+            '<div class="fw-semibold">' + escapeHtml(c.name) + '</div>' +
+            '<div class="text-muted small">+' + c.phone + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<a href="' + link + '" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">Open WhatsApp</a>';
+      contactsListEl.appendChild(item);
+    });
+
+    contactsListEl.querySelectorAll('input[type=checkbox]').forEach(cb => {
+      cb.addEventListener('change', async (e) => {
+        const idx = parseInt(e.target.getAttribute('data-idx'), 10);
+        contacts[idx].sent = e.target.checked;
+        renderList();
+        updateProgress();
+        await saveState();
+      });
+    });
+    contactsListEl.querySelectorAll('a').forEach((a, i) => {
+      a.addEventListener('click', async () => {
+        contacts[i].sent = true;
+        renderList();
+        updateProgress();
+        await saveState();
+      });
+    });
+  }
+
+  function updateProgress() {
+    const sent = contacts.filter(c => c.sent).length;
+    sentCountEl.textContent = sent;
+    totalCountEl.textContent = contacts.length;
+    progressBar.style.width = contacts.length ? (sent / contacts.length * 100) + '%' : '0%';
+  }
+
+  function showList() {
+    setupSection.classList.add('d-none');
+    listSection.classList.remove('d-none');
+    updateProgress();
+  }
+
+  generateBtn.addEventListener('click', async () => {
+    setupError.textContent = '';
+    const parsed = parseContacts(contactsInput.value);
+    if (!parsed.length) {
+      setupError.textContent = 'Koi valid contact nahi mila. Format check karo: Name<tab or comma>Phone';
+      return;
+    }
+    contacts = parsed;
+    renderList();
+    showList();
+    await saveState();
+  });
+
+  editBtn.addEventListener('click', () => {
+    setupSection.classList.remove('d-none');
+    listSection.classList.add('d-none');
+  });
+
+  resetBtn.addEventListener('click', async () => {
+    contacts.forEach(c => c.sent = false);
+    renderList();
+    updateProgress();
+    await saveState();
+  });
+
+  loadState();
+})();
+</script>
+</body>
+</html>
